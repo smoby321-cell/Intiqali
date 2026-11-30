@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>إنتقالى — سجل مصاريف الانتقال</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#104A3F">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="إنتقالى"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="favicon-32.png">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root{--bg:#F7F3EC;--card:#fff;--ink:#1c2b27;--mut:#1c2b2773;--pri:#104A3F;--sec:#C1944A;--line:#104a3f26;--on:#F6F1E4;--soft:#104a3f12}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121816;--card:#1b2420;--ink:#e8efe9;--mut:#e8efe980;--pri:#5bbfa8;--sec:#d3a85d;--line:#5bbfa833;--on:#0d1411;--soft:#5bbfa81a}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Tajawal,system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{max-width:760px;margin:0 auto;padding:16px 16px 96px}
+h1{margin:0;font-size:24px;font-weight:800;color:var(--pri)}
+.sub{font-size:13px;color:var(--mut);margin:4px 0 14px}
+.months{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:8px 16px;font-size:13px;font-weight:700;color:var(--mut);cursor:pointer}
+.chip.on{background:var(--pri);color:var(--on);border-color:var(--pri)}
+.hero{background:var(--pri);color:var(--on);border-radius:18px;padding:18px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.hero small{opacity:.65;font-size:12px}.hero b{font-size:32px;font-weight:800}.hero i{font-style:normal;color:var(--sec);font-weight:700}
+.list{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.row{display:flex;gap:12px;align-items:flex-start;padding:14px;border-bottom:1px solid var(--line);width:100%;background:none;border-inline:0;border-top:0;text-align:right;cursor:pointer}
+.row:last-child{border-bottom:0}
+.day{flex:none;width:46px;text-align:center;background:var(--soft);color:var(--pri);border-radius:12px;padding:6px 0;font-weight:800}
+.day small{display:block;font-size:10px;opacity:.6;font-weight:500}
+.row .t{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.5}
+.row .m{font-size:12px;color:var(--mut);margin-top:3px;font-weight:400}
+.row .a{font-weight:800;color:var(--pri);font-size:15px}
+.empty{padding:40px 20px;text-align:center;color:var(--mut);font-size:14px}
+.fab{position:fixed;left:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 78px);width:56px;height:56px;border-radius:18px;border:0;background:var(--sec);color:#20260f;font-size:30px;box-shadow:0 6px 18px #0003;cursor:pointer}
+nav{position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{border:0;background:none;padding:12px 0;font-size:12px;font-weight:700;color:var(--mut);cursor:pointer}
+nav button.on{color:var(--pri)}
+.btn{border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:14px;cursor:pointer;background:var(--pri);color:var(--on)}
+.btn.o{background:none;border:1px solid var(--line);color:var(--pri)}
+.btn.d{background:#fee;color:#b91c1c}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+label{display:block;font-size:12px;font-weight:700;color:var(--mut);margin:0 0 6px}
+input,select,textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 12px;font-size:14px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--pri)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.modal{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheetm{background:var(--bg);width:100%;max-width:520px;max-height:92%;overflow:auto;border-radius:24px 24px 0 0;padding:18px}
+.leg{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:12px;margin-bottom:10px}
+.bar{display:flex;gap:8px;margin-top:12px}.bar>*{flex:1}
+.err{background:#fee;color:#b91c1c;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:10px}
+.pgs{overflow-x:auto;background:#EAE4D7;border-radius:14px;padding:8px}
+.pgw{width:794px;margin:0 auto}
+.sheet{background:#fff;color:#000;width:794px;height:1102px;padding:26px 30px 18px;position:relative;overflow:hidden;margin-bottom:10px;font-family:Tajawal,sans-serif}
+.sheet table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}
+.sheet th,.sheet td{border:1px solid #111;padding:3px 4px;font-size:10.5px;text-align:center;vertical-align:top;overflow:hidden}
+.sheet th{background:#eee;font-weight:700}
+.sheet .ln{height:16px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet .sig{width:96px;height:46px;border:1px solid #555;border-radius:50%;margin:0 auto}
+@media print{
+ @page{size:A4;margin:0}
+ body{background:#fff;padding:0}
+ .app>*:not(#view),nav,.fab,.noprint{display:none!important}
+ .app{padding:0;max-width:none}.pgs{background:none;padding:0;overflow:visible}.pgw{width:auto}
+ .sheet{margin:0;break-after:page}.sheet:last-child{break-after:auto}
+}
+</style>
+</head>
+<body>
+<div class="app"><div id="view"></div></div>
+<button class="fab" id="fab" aria-label="رحلة جديدة">+</button>
+<nav><button data-p="trips">رحلاتي</button><button data-p="report">التقرير</button><button data-p="settings">الإعدادات</button></nav>
+<div id="modal"></div>
+
+<script>
+const AR=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const METHODS=['ميكروباص','أتوبيس','مترو','تاكسي','توكتوك','سيارة خاصة','قطار','دراجة','أخرى'];
+const NOTES='';
+const DEF={company:'',title:'استرداد مصاريف الانتقال',employee:'',department:'',notes:NOTES};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const SEED=[{"name":"حسابي","trips":[],"profile":{}}];
+let mem={trips:[],profile:{...DEF}},DB={accounts:[],cur:0};
+const store={
+ load(){try{const d=JSON.parse(localStorage.getItem('rl_v2')||'null');if(d&&d.accounts&&d.accounts.length)DB=d}catch(e){}
+  if(!DB.accounts.length)DB={accounts:JSON.parse(JSON.stringify(SEED)),cur:0};store.use(Math.min(DB.cur,DB.accounts.length-1))},
+ use(i){DB.cur=i;const a=DB.accounts[i];a.profile={...DEF,...a.profile};mem={trips:a.trips,profile:a.profile}},
+ save(){try{const a=DB.accounts[DB.cur];a.trips=mem.trips;a.profile=mem.profile;localStorage.setItem('rl_v2',JSON.stringify(DB))}catch(e){}cloud.push()}
+};
+const SB_URL='https://jcifqowsecazzsmoicrj.supabase.co',SB_KEY='sb_publishable_oeCzia0yWg7j7vVl1I8WKA_iMbJI-UU';
+const HD=t=>({apikey:SB_KEY,Authorization:'Bearer '+(t||SB_KEY),'Content-Type':'application/json'});
+const api={ses:null,
+ load(){try{api.ses=JSON.parse(localStorage.getItem('rl_ses')||'null')}catch(e){}},
+ keep(s){api.ses=s;try{s?localStorage.setItem('rl_ses',JSON.stringify(s)):localStorage.removeItem('rl_ses')}catch(e){}},
+ async auth(path,body){const r=await fetch(SB_URL+'/auth/v1/'+path,{method:'POST',headers:HD(),body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.msg||j.error_description||j.message||('HTTP '+r.status));return j},
+ mk(j){return{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000-60000,uid:j.user.id,email:j.user.email}},
+ async token(){const s=api.ses;if(!s)return null;if(Date.now()<s.exp)return s.access;const j=await api.auth('token?grant_type=refresh_token',{refresh_token:s.refresh});api.keep(api.mk(j));return api.ses.access},
+ async rest(method,qs,body,extra){const t=await api.token();const r=await fetch(SB_URL+'/rest/v1/app_state'+qs,{method,headers:{...HD(t),...extra},body:body?JSON.stringify(body):undefined});if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.message||('HTTP '+r.status))}return method==='GET'?r.json():null}};
+const cloud={uid:null,busy:false,dirty:false,state:'out',email:'',msg:'',
+ init(){api.load();if(api.ses){cloud.uid=api.ses.uid;cloud.email=api.ses.email;cloud.sync()}},
+ async login(kind,email,pw){const j=await api.auth(kind==='in'?'token?grant_type=password':'signup',{email,password:pw});if(!j.access_token)return false;api.keep(api.mk(j));cloud.uid=api.ses.uid;cloud.email=api.ses.email;cloud.msg='';cloud.sync();return true},
+ logout(){api.keep(null);cloud.uid=null;cloud.email='';cloud.state='out';render()},
+ put(){return api.rest('POST','?on_conflict=user_id',{user_id:cloud.uid,data:DB,updated_at:new Date().toISOString()},{Prefer:'resolution=merge-duplicates,return=minimal'})},
+ async sync(){try{const rows=await api.rest('GET','?select=data&user_id=eq.'+cloud.uid);const d=rows[0]&&rows[0].data;
+  if(d&&Array.isArray(d.accounts)&&d.accounts.length){DB={accounts:d.accounts,cur:d.cur||0};store.use(Math.min(DB.cur,DB.accounts.length-1));try{localStorage.setItem('rl_v2',JSON.stringify(DB))}catch(e){}}
+  else await cloud.put();
+  cloud.state='on';cloud.msg=''}catch(e){cloud.state='err';cloud.msg=e.message||''}cloud.refresh(true)},
+ async push(){if(!cloud.uid)return;if(cloud.busy){cloud.dirty=true;return}cloud.busy=true;
+  try{do{cloud.dirty=false;await cloud.put();cloud.state='on'}while(cloud.dirty)}catch(e){cloud.state='err';cloud.msg=e.message||''}
+  cloud.busy=false;cloud.refresh()},
+ refresh(full){if(full&&!document.getElementById('modal').innerHTML)render();else{const el=document.getElementById('dbst');if(el)el.textContent=cloud.txt()}},
+ txt(){return{on:'✅ متصل بـ Supabase — بياناتك محفوظة على حسابك',err:'⚠️ تعذّر الحفظ في Supabase: '+cloud.msg,out:'💾 التخزين على هذا المتصفح — سجّل الدخول لتفعيل Supabase'}[cloud.state]},
+ authCard(){return `<div class="card"><b style="color:var(--pri)">حساب Supabase</b><div style="height:10px"></div>`+(cloud.uid?`<p class="sub">${esc(cloud.email)}</p><button class="btn o" id="sbOut">خروج</button>`:`<input id="sbE" type="email" placeholder="البريد الإلكتروني" style="margin-bottom:8px"><input id="sbP" type="password" placeholder="كلمة المرور (6 أحرف على الأقل)" style="margin-bottom:8px"><div class="bar" style="margin-top:0"><button class="btn" id="sbIn">دخول</button><button class="btn o" id="sbUp">حساب جديد</button></div>`)+`<div id="sbMsg" class="sub">${esc(cloud.msg)}</div></div>`}
+};
+const curMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+let S={page:'trips',month:curMonth()};
+const mLabel=m=>{const[y,n]=m.split('-');return AR[+n-1]+' '+y};
+const legsOf=t=>{const l=(t.legs||[]).filter(x=>x&&(x.from||x.to||x.amount)).map(x=>({from:x.from||'',to:x.to||'',method:x.method||t.method||'',amount:+x.amount||0,task:String(x.task||'').trim()}));
+ if(l.length)return l;if(t.from||t.to)return[{from:t.from||'',to:t.to||'',method:t.method||'',amount:+t.amount||0,task:String(t.task||'').trim()}];return[]};
+const amt=t=>{const l=legsOf(t);return l.length?l.reduce((s,x)=>s+x.amount,0):(+t.amount||0)};
+const money=v=>(+v||0).toFixed(2);
+const fdate=i=>{const[y,m,d]=String(i||'').slice(0,10).split('-');return d?`${d}/${m}/${y}`:''};
+const months=()=>{const s=new Set([curMonth()]);mem.trips.forEach(t=>t.date&&s.add(t.date.slice(0,7)));return[...s].sort().reverse()};
+const monthTrips=()=>mem.trips.filter(t=>(t.date||'').slice(0,7)===S.month).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.createdAt||'').localeCompare(b.createdAt||''));
+const chips=()=>`<div class="months noprint">${months().map(m=>`<button class="chip ${m===S.month?'on':''}" data-m="${m}">${mLabel(m)}</button>`).join('')}</div>`;
+
+function renderTrips(){
+ const ts=monthTrips(),total=ts.reduce((s,t)=>s+amt(t),0),days=new Set(ts.map(t=>t.date)).size;
+ return `<h1>مصاريف الانتقال</h1><p class="sub">سجّل كل رحلة، وبعدها اطلع تقرير الشهر PDF.</p>${chips()}
+ <div class="hero"><div><small>إجمالي الشهر</small><br><b>${money(total)}</b> <i>ج.م</i></div><div><small>عدد الرحلات</small><br><b style="font-size:20px">${ts.length}</b><br><small>أيام مختلفة</small><br><b style="font-size:20px">${days}</b></div></div>
+ <div class="list">${ts.length?ts.map(t=>{const l=legsOf(t),stops=l.length?[l[0].from,...l.map(x=>x.to)]:[],meth=[...new Set(l.map(x=>x.method).filter(Boolean))],tk=t.task||[...new Set(l.map(x=>x.task).filter(Boolean))].join('، ');
+  return `<button class="row" data-e="${esc(t.id)}"><div class="day">${esc((t.date||'').slice(8,10))}<small>${esc((t.date||'').slice(5,7))}/${esc((t.date||'').slice(2,4))}</small></div><div class="t">${esc(stops.join(' ← '))}<div class="m">${esc(meth.join('، '))}${l.length>1?` • ${l.length} اتجاهات`:''}${tk?' — '+esc(tk.split('\n')[0]):''}</div></div><div class="a">${money(amt(t))}<div class="m">ج.م</div></div></button>`}).join(''):'<div class="empty">لا توجد رحلات في هذا الشهر<br>اضغط + لإضافة أول رحلة</div>'}</div>`;
+}
+
+function split(v){v=Math.max(0,+v||0);let p=Math.floor(v+1e-9),q=Math.round((v-p)*100);return q===100?{p:p+1,q:0}:{p,q}}
+function paginate(ts,reserve){
+ const LAST=Math.max(300,700-reserve),FULL=840;
+ const items=ts.map(t=>{const l=legsOf(t);return{t,l:l.length?l:[{from:'',to:'',method:'',amount:0,task:''}]}}).map(i=>({...i,c:Math.max(1,i.l.length)*16+10}));
+ let pages=[],rows=[],c=0;
+ items.forEach(i=>{if(rows.length&&c+i.c>FULL){pages.push({rows,c});rows=[];c=0}rows.push(i);c+=i.c});pages.push({rows,c});
+ while(pages[pages.length-1].c>LAST&&pages[pages.length-1].rows.length>1){const last=pages[pages.length-1],mv=[];let mc=0;
+  while(last.rows.length>1&&last.c-mc>LAST){const i=last.rows.pop();last.c-=i.c;mv.unshift(i);mc+=i.c}
+  if(!mv.length)break;pages.push({rows:mv,c:mc})}
+ return pages.map((p,i)=>({...p,blanks:Math.max(0,Math.floor(((i===pages.length-1?LAST:FULL)-p.c)/22)),idx:i+1,n:pages.length}));
+}
+const fillTxt=t=>t&&String(t).trim()?esc(t):'..........................';
+const ln=(x,st='')=>`<div class="ln" style="${st}">${x?esc(x):'&nbsp;'}</div>`;
+function sheetHtml(ts,P,label){
+ const notes=String(P.notes||'').split('\n').filter(l=>l.trim()),reserve=Math.max(0,notes.length*18+34-150);
+ const pages=paginate(ts,reserve),total=split(ts.reduce((s,t)=>s+amt(t),0));
+ const W=['80px','76px','114px','114px','42px','50px','auto'],H=['التاريخ','وسيلة الانتقال','جهة القيام','جهة الوصول','قروش','جنيه','المهمة المكلف بها'];
+ return pages.map((pg,pi)=>{const last=pi===pages.length-1;
+  const rows=pg.rows.map(({t,l})=>{const hasT=l.some(x=>x.task);return `<tr>
+   <td>${l.map((x,i)=>ln(i?'':fdate(t.date),'font-size:10px')).join('')}</td>
+   <td>${l.map(x=>ln(x.method)).join('')}</td><td>${l.map(x=>ln(x.from)).join('')}</td><td>${l.map(x=>ln(x.to)).join('')}</td>
+   <td>${l.map(x=>ln(split(x.amount).q||'')).join('')}</td><td>${l.map(x=>ln(split(x.amount).p||'')).join('')}</td>
+   <td style="text-align:right;font-size:10px">${l.map((x,i)=>ln(x.task||(!hasT&&!i?t.task:'')||'')).join('')}</td></tr>`}).join('');
+  const blanks=Array.from({length:pg.blanks}).map(()=>`<tr>${H.map(()=>`<td>${ln('')}</td>`).join('')}</tr>`).join('');
+  const tot=last?`<tr><td colspan="4" style="font-weight:700;text-align:center">الإجمالي</td><td style="font-weight:700">${total.q||''}</td><td style="font-weight:700">${total.p||''}</td><td></td></tr>`:'';
+  return `<div class="sheet">
+   <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+    <div style="width:26%;font-size:10px;line-height:1.7"><b>توقيع مسئول الحسابات</b><div style="margin-top:10px;border-top:1px solid #333;width:110px"></div></div>
+    <div style="flex:1;text-align:center"><div style="font-size:16.5px;font-weight:700;border-bottom:1.6px solid #111;display:inline-block;padding-bottom:3px">${esc(P.title||DEF.title)}</div><div style="font-size:11px;margin-top:7px">${esc(label)}${pi?' — تابع':''}</div></div>
+    <div style="width:26%;font-size:13.5px;font-weight:700;line-height:1.65">${esc(P.company||DEF.company)}</div></div>
+   <div style="display:flex;justify-content:space-between;font-size:11px;margin:14px 0 6px"><div>الاسم : <span style="display:inline-block;min-width:230px;border-bottom:1px dotted #444">${fillTxt(P.employee)}</span></div><div>القسم : <span style="display:inline-block;min-width:180px;border-bottom:1px dotted #444">${fillTxt(P.department)}</span></div></div>
+   <table><colgroup>${W.map(w=>`<col style="width:${w}">`).join('')}</colgroup><thead><tr>${H.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}${blanks}${tot}</tbody></table>
+   <div style="position:absolute;left:30px;right:30px;bottom:34px;display:flex;align-items:flex-end;justify-content:space-between;gap:18px">
+    <div style="flex:1;font-size:9.5px;line-height:1.9">${last?notes.map(n=>`<div>• ${esc(n)}</div>`).join(''):''}</div>
+    <div style="display:flex;gap:18px">${['توقيع مسئول القسم','توقيع الموظف'].map(x=>`<div style="width:132px;text-align:center"><div class="sig"></div><div style="font-size:10px;margin-top:4px;font-weight:600">${x}</div></div>`).join('')}</div></div>
+   <div style="position:absolute;left:30px;right:30px;bottom:10px;display:flex;justify-content:space-between;font-size:9.5px;border-top:1px solid #bbb;padding-top:4px"><span>${esc(label)}</span><b>صفحة ${pg.idx} من ${pg.n}</b></div></div>`}).join('');
+}
+function renderReport(){
+ const ts=monthTrips(),total=ts.reduce((s,t)=>s+amt(t),0);
+ return `<div class="noprint"><h1>تقرير المصاريف</h1><p class="sub">صفحات A4 جاهزة للطباعة — ومن نافذة الطباعة اختر «حفظ كـ PDF».</p>${chips()}
+ <div class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1"><b style="color:var(--pri)">${mLabel(S.month)}</b><div class="sub" style="margin:2px 0 0">${ts.length} رحلة — إجمالي ${money(total)} ج.م</div></div><button class="btn" id="pdf">تنزيل PDF</button><button class="btn o" id="print">طباعة</button></div></div>
+ <div class="pgs"><div class="pgw">${sheetHtml(ts,mem.profile,mLabel(S.month))}</div></div>
+ <p class="sub noprint" style="text-align:center;margin-top:8px">اسحب الصفحة يميناً ويساراً لعرضها كاملة</p>`;
+}
+function renderSettings(){
+ const P=mem.profile,f=(k,l)=>`<div style="margin-bottom:10px"><label>${l}</label><input data-k="${k}" value="${esc(P[k])}"></div>`;
+ return `<h1>إعدادات الصفحة</h1><p class="sub">هذه البيانات تظهر أعلى صفحة التقرير وتُطبع معها.</p>
+ <div class="card"><b style="color:var(--pri)">بيانات الشركة</b><div style="height:10px"></div>${f('company','اسم الشركة')}${f('title','عنوان النموذج')}</div>
+ <div class="card"><b style="color:var(--pri)">بيانات الموظف</b><div style="height:10px"></div>${f('employee','الاسم')}${f('department','القسم')}</div>
+ <div class="card"><b style="color:var(--pri)">إقرارات أسفل الصفحة</b><div style="height:10px"></div><textarea rows="6" data-k="notes">${esc(P.notes)}</textarea><div class="sub" style="margin:6px 0 0">كل سطر يظهر كإقرار منفصل.</div></div>
+ <div class="bar"><button class="btn" id="saveP">حفظ البيانات</button><button class="btn o" id="resetP">استعادة الافتراضي</button></div><div id="okP" class="sub" style="color:#15803d"></div>
+ <div class="card" style="margin-top:14px"><b style="color:var(--pri)">التخزين والنسخ الاحتياطي</b><p class="sub" id="dbst">${cloud.txt()}</p><p class="sub">صدّر نسخة، أو استورد ملف <code>trips.json</code> من تصدير Whacka.</p>
+  <div class="bar"><button class="btn o" id="exp">تصدير JSON</button><button class="btn o" id="imp">استيراد</button></div><input type="file" id="file" accept=".json" hidden><div id="impMsg" class="sub"></div></div>${cloud.authCard()}`;
+}
+function render(){
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===S.page));
+ document.getElementById('fab').style.display=S.page==='trips'?'':'none';
+ const sw=DB.accounts.length>1?`<select id="acc" class="noprint" style="margin-bottom:12px">${DB.accounts.map((a,i)=>`<option value="${i}" ${i===DB.cur?'selected':''}>${esc(a.name)} — ${a.trips.length} رحلة</option>`).join('')}</select>`:'';
+ document.getElementById('view').innerHTML=sw+(S.page==='trips'?renderTrips():S.page==='report'?renderReport():renderSettings());
+}
+const newLeg=(m='ميكروباص',f='')=>({from:f,to:'',method:m,other:'',amount:'',task:''});
+function openForm(trip){
+ const L=trip?legsOf(trip).map(l=>({...l,other:METHODS.includes(l.method)?'':l.method,method:METHODS.includes(l.method)?l.method:'أخرى',amount:l.amount||''})):[newLeg()];
+ const F={date:trip?.date||new Date().toISOString().slice(0,10),task:trip?.task||'',legs:L.length?L:[newLeg()]};
+ const m=document.getElementById('modal');
+ const draw=()=>{const tot=F.legs.reduce((s,l)=>s+Math.max(0,+l.amount||0),0);
+  m.innerHTML=`<div class="modal" id="bg"><div class="sheetm"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-size:18px;color:var(--pri)">${trip?'تعديل الرحلة':'رحلة جديدة'}</b><button class="btn o" id="x" style="padding:6px 12px">✕</button></div>
+  <label>التاريخ</label><input type="date" id="fd" value="${F.date}" style="margin-bottom:12px">
+  ${F.legs.map((l,i)=>`<div class="leg"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b style="font-size:12px;color:var(--mut)">الاتجاه ${i+1}</b>${F.legs.length>1?`<button class="btn d" data-rm="${i}" style="padding:4px 10px">حذف</button>`:''}</div>
+   <div class="g2"><input placeholder="من" data-l="${i}" data-f="from" value="${esc(l.from)}"><input placeholder="إلى" data-l="${i}" data-f="to" value="${esc(l.to)}"></div>
+   <div class="g2"><select data-l="${i}" data-f="method">${METHODS.map(x=>`<option ${x===l.method?'selected':''}>${x}</option>`).join('')}</select><input type="number" inputmode="decimal" step="0.25" min="0" placeholder="القيمة (جنيه)" data-l="${i}" data-f="amount" value="${esc(l.amount)}"></div>
+   ${l.method==='أخرى'?`<input placeholder="اكتب وسيلة الانتقال" data-l="${i}" data-f="other" value="${esc(l.other)}" style="margin-bottom:8px">`:''}
+   <input placeholder="المهمة المكلف بها في هذا الاتجاه" data-l="${i}" data-f="task" value="${esc(l.task)}"></div>`).join('')}
+  <button class="btn o" id="add" style="width:100%;border-style:dashed">+ إضافة اتجاه آخر</button>
+  <div class="card" style="margin:12px 0;display:flex;justify-content:space-between"><span>إجمالي الرحلة</span><b style="color:var(--pri)">${money(tot)} ج.م</b></div>
+  <label>المهمة العامة (اختياري)</label><textarea rows="2" id="ft">${esc(F.task)}</textarea><div id="er"></div>
+  <div class="bar">${trip?'<button class="btn d" id="del" style="flex:none">حذف</button>':''}<button class="btn o" id="x2">إلغاء</button><button class="btn" id="ok">حفظ</button></div></div></div>`;
+  const keep=()=>{F.date=m.querySelector('#fd').value;F.task=m.querySelector('#ft').value};
+  m.querySelector('#bg').onclick=e=>{if(e.target.id==='bg')m.innerHTML=''};
+  m.querySelectorAll('#x,#x2').forEach(b=>b.onclick=()=>m.innerHTML='');
+  m.querySelectorAll('[data-f]').forEach(el=>{el.oninput=()=>{F.legs[el.dataset.l][el.dataset.f]=el.value};
+   if(el.dataset.f==='method')el.onchange=()=>{keep();draw()};if(el.dataset.f==='amount')el.onchange=()=>{keep();draw()}});
+  m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{keep();F.legs.splice(+b.dataset.rm,1);draw()});
+  m.querySelector('#add').onclick=()=>{keep();const l=F.legs[F.legs.length-1];F.legs.push(newLeg(l?.method,l?.to));draw()};
+  const d=m.querySelector('#del');if(d)d.onclick=()=>{if(confirm('تحذف هذه الرحلة؟')){mem.trips=mem.trips.filter(t=>t.id!==trip.id);store.save();m.innerHTML='';render()}};
+  m.querySelector('#ok').onclick=()=>{keep();
+   const legs=F.legs.map(l=>({from:l.from.trim(),to:l.to.trim(),method:l.method==='أخرى'?(l.other.trim()||'أخرى'):l.method,amount:+Math.max(0,+l.amount||0).toFixed(2),task:(l.task||'').trim()}));
+   const er=m.querySelector('#er');
+   if(legs.some(l=>!l.from||!l.to)){er.innerHTML='<div class="err">اكتب جهة القيام وجهة الوصول لكل اتجاه</div>';return}
+   if(tot<=0){er.innerHTML='<div class="err">أدخل قيمة اتجاه واحد على الأقل</div>';return}
+   const data={date:F.date,task:F.task.trim(),legs,amount:+tot.toFixed(2)},now=new Date().toISOString();
+   if(trip)Object.assign(trip,data,{updatedAt:now});else mem.trips.push({id:uid(),createdAt:now,updatedAt:now,...data});
+   S.month=F.date.slice(0,7);store.save();m.innerHTML='';render()};
+ };draw();
+}
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.p){S.page=t.dataset.p;render()}
+ else if(t.dataset.m){S.month=t.dataset.m;render()}
+ else if(t.dataset.e){openForm(mem.trips.find(x=>x.id===t.dataset.e))}
+ else if(t.id==='fab')openForm(null);
+ else if(t.id==='print')window.print();
+ else if(t.id==='pdf')savePdf(t);
+ else if(t.id==='saveP'){document.querySelectorAll('[data-k]').forEach(el=>mem.profile[el.dataset.k]=el.value);store.save();document.getElementById('okP').textContent='تم الحفظ'}
+ else if(t.id==='resetP'){mem.profile={...DEF};store.save();render()}
+ else if(t.id==='exp'){const blob=JSON.stringify({trips:mem.trips,profile:mem.profile},null,1);
+  (async()=>{try{const d=await claude.use('downloads');if(d){await d.save({filename:'rahlaati-backup.json',data:blob});return}}catch(_){}
+   document.getElementById('impMsg').textContent='التصدير غير متاح هنا'})()}
+ else if(t.id==='imp')document.getElementById('file').click();
+ else if(t.id==='sbIn'||t.id==='sbUp'){const e=document.getElementById('sbE').value.trim(),p=document.getElementById('sbP').value,m=document.getElementById('sbMsg');m.textContent='...';
+  (async()=>{try{if(!await cloud.login(t.id==='sbIn'?'in':'up',e,p))m.textContent='تحقق من بريدك لتأكيد الحساب ثم سجّل الدخول'}catch(x){m.textContent=x.message}})()}
+ else if(t.id==='sbOut')cloud.logout();
+});
+document.addEventListener('change',e=>{
+ if(e.target.id==='acc'){store.save();store.use(+e.target.value);const ms=months();S.month=ms.includes(curMonth())?curMonth():ms[0];render();return}
+ if(e.target.id!=='file')return;const f=e.target.files[0];if(!f)return;
+ f.text().then(txt=>{try{
+  const j=JSON.parse(txt),msg=document.getElementById('impMsg');
+  let rows=Array.isArray(j)?j:j.trips;if(!Array.isArray(rows))throw 0;
+  rows=rows.map(r=>r.data?{id:r.id,createdAt:r.createdAt,updatedAt:r.updatedAt,...r.data,_o:r.ownerId}:r).filter(r=>r.date);
+  const owners=[...new Set(rows.map(r=>r._o).filter(Boolean))];
+  if(owners.length>1){const pick=prompt('الملف فيه رحلات لأكثر من مستخدم. اكتب رقم المستخدم:\n'+owners.map((o,i)=>`${i+1}) ${o.slice(0,8)} — ${rows.filter(r=>r._o===o).length} رحلة`).join('\n'),'1');
+   const o=owners[(+pick||0)-1];if(!o){msg.textContent='تم الإلغاء';return}rows=rows.filter(r=>r._o===o)}
+  const have=new Set(mem.trips.map(t=>t.id));let n=0;
+  rows.forEach(r=>{delete r._o;r.id=r.id||uid();if(!have.has(r.id)){mem.trips.push(r);n++}});
+  if(j.profile&&!Array.isArray(j))mem.profile={...DEF,...j.profile};
+  store.save();msg.textContent=`تم استيراد ${n} رحلة`;
+ }catch(_){document.getElementById('impMsg').textContent='ملف غير صالح'}});e.target.value='';
+});
+
+async function sheetToJpeg(el){
+ const W=794,H=1102,K=2;let css='';
+ for(const ss of document.styleSheets){try{for(const r of ss.cssRules){if(r.selectorText&&r.selectorText.indexOf('.sheet')>=0)css+=r.cssText}}catch(e){}}
+ const c=el.cloneNode(true);c.style.margin='0';
+ const xml=new XMLSerializer().serializeToString(c);
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" dir="rtl" lang="ar" style="font-family:Tajawal,Noto Naskh Arabic,Noto Sans Arabic,Arial,sans-serif"><style>*{box-sizing:border-box}'+css+'</style>'+xml+'</div></foreignObject></svg>';
+ const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();
+ const cv=document.createElement('canvas');cv.width=W*K;cv.height=H*K;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(img,0,0,cv.width,cv.height);
+ const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.92));
+ return{data:new Uint8Array(await b.arrayBuffer()),w:cv.width,h:cv.height};
+}
+function pdfFrom(jp){
+ const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+ const put=v=>{const b=typeof v==='string'?enc.encode(v):v;parts.push(b);len+=b.length};
+ const obj=(n,fn)=>{offs[n]=len;put(n+' 0 obj\n');fn();put('\nendobj\n')};
+ const n=jp.length,PW=595.28,PH=841.89;
+ put('%PDF-1.4\n');
+ obj(1,()=>put('<</Type/Catalog/Pages 2 0 R>>'));
+ obj(2,()=>put('<</Type/Pages/Count '+n+'/Kids ['+jp.map((_,i)=>(3+3*i)+' 0 R').join(' ')+']>>'));
+ jp.forEach((j,i)=>{const p=3+3*i,h=PW*j.h/j.w,y=PH-h;
+  obj(p,()=>put('<</Type/Page/Parent 2 0 R/MediaBox [0 0 '+PW+' '+PH+']/Resources<</XObject<</Im0 '+(p+2)+' 0 R>>>>/Contents '+(p+1)+' 0 R>>'));
+  const c='q '+PW+' 0 0 '+h.toFixed(2)+' 0 '+y.toFixed(2)+' cm /Im0 Do Q';
+  obj(p+1,()=>put('<</Length '+c.length+'>>\nstream\n'+c+'\nendstream'));
+  obj(p+2,()=>{put('<</Type/XObject/Subtype/Image/Width '+j.w+'/Height '+j.h+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+j.data.length+'>>\nstream\n');put(j.data);put('\nendstream')})});
+ const xo=len,tot=3*n+3;
+ put('xref\n0 '+tot+'\n0000000000 65535 f \n');
+ for(let k=1;k<tot;k++)put(String(offs[k]).padStart(10,'0')+' 00000 n \n');
+ put('trailer\n<</Size '+tot+'/Root 1 0 R>>\nstartxref\n'+xo+'\n%%EOF');
+ return new Blob(parts,{type:'application/pdf'});
+}
+async function makePdf(){const els=[...document.querySelectorAll('.sheet')];const jp=[];for(const e of els)jp.push(await sheetToJpeg(e));return pdfFrom(jp)}
+async function savePdf(btn){const t=btn.textContent;btn.disabled=true;btn.textContent='جارٍ التجهيز...';
+ try{const blob=await makePdf();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='intiqali-'+S.month+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000)}
+ catch(e){alert('تعذّر إنشاء الملف، جرّب زر الطباعة')}
+ btn.disabled=false;btn.textContent=t}
+
+store.load();render();cloud.init();
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
