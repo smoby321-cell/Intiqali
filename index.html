@@ -55,9 +55,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--pri)}
 .pgw{width:794px;margin:0 auto}
 .sheet{background:#fff;color:#000;width:794px;height:1102px;padding:26px 30px 18px;position:relative;overflow:hidden;margin-bottom:10px;font-family:Tajawal,sans-serif}
 .sheet table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}
-.sheet th,.sheet td{border:1px solid #111;padding:3px 4px;font-size:10.5px;text-align:center;vertical-align:top;overflow:hidden}
+.sheet th,.sheet td{border:1px solid #111;padding:3px 4px;font-size:12.5px;text-align:center;vertical-align:top;overflow:hidden}
 .sheet th{background:#eee;font-weight:700}
-.sheet .ln{height:16px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet .ln{height:20px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheet .sig{width:96px;height:46px;border:1px solid #555;border-radius:50%;margin:0 auto}
 @media print{
  @page{size:A4;margin:0}
@@ -135,29 +135,38 @@ function renderTrips(){
 }
 
 function split(v){v=Math.max(0,+v||0);let p=Math.floor(v+1e-9),q=Math.round((v-p)*100);return q===100?{p:p+1,q:0}:{p,q}}
+const LH=20,PAD=7,CAPF=855;
 function paginate(ts,reserve){
- const LAST=Math.max(300,700-reserve),FULL=840;
- const items=ts.map(t=>{const l=legsOf(t);return{t,l:l.length?l:[{from:'',to:'',method:'',amount:0,task:''}]}}).map(i=>({...i,c:Math.max(1,i.l.length)*16+10}));
- let pages=[],rows=[],c=0;
- items.forEach(i=>{if(rows.length&&c+i.c>FULL){pages.push({rows,c});rows=[];c=0}rows.push(i);c+=i.c});pages.push({rows,c});
- while(pages[pages.length-1].c>LAST&&pages[pages.length-1].rows.length>1){const last=pages[pages.length-1],mv=[];let mc=0;
-  while(last.rows.length>1&&last.c-mc>LAST){const i=last.rows.pop();last.c-=i.c;mv.unshift(i);mc+=i.c}
-  if(!mv.length)break;pages.push({rows:mv,c:mc})}
- return pages.map((p,i)=>({...p,blanks:Math.max(0,Math.floor(((i===pages.length-1?LAST:FULL)-p.c)/22)),idx:i+1,n:pages.length}));
+ const LAST=Math.max(160,CAPF-reserve-(LH+PAD));
+ const pages=[];let rows=[],c=0;
+ ts.forEach(t=>{let l=legsOf(t);if(!l.length)l=[{from:'',to:'',method:'',amount:0,task:''}];let cont=false;
+  while(l.length){const fit=Math.floor((CAPF-c-PAD)/LH);
+   if(fit<1){pages.push({rows,c});rows=[];c=0;continue}
+   const take=l.splice(0,Math.min(fit,l.length));rows.push({t,l:take,cont});c+=take.length*LH+PAD;cont=true}});
+ pages.push({rows,c});
+ const L=pages[pages.length-1];
+ if(L.c>LAST){const mv=[];
+  while(L.c>LAST&&L.rows.length){const r=L.rows[L.rows.length-1];const x=r.l.pop();L.c-=LH;
+   let m=mv[0]&&mv[0].t===r.t?mv[0]:null;if(!m){m={t:r.t,l:[],cont:true};mv.unshift(m)}
+   m.l.unshift(x);
+   if(!r.l.length){m.cont=r.cont;L.rows.pop();L.c-=PAD}}
+  if(!L.rows.length)pages.pop();
+  pages.push({rows:mv,c:mv.reduce((s,r)=>s+r.l.length*LH+PAD,0)})}
+ return pages.map((p,i)=>({...p,idx:i+1,n:pages.length}));
 }
 const fillTxt=t=>t&&String(t).trim()?esc(t):'..........................';
 const ln=(x,st='')=>`<div class="ln" style="${st}">${x?esc(x):'&nbsp;'}</div>`;
 function sheetHtml(ts,P,label){
- const notes=String(P.notes||'').split('\n').filter(l=>l.trim()),reserve=Math.max(0,notes.length*18+34-150);
+ const notes=String(P.notes||'').split('\n').filter(l=>l.trim()),reserve=Math.max(0,notes.length*18-72);
  const pages=paginate(ts,reserve),total=split(ts.reduce((s,t)=>s+amt(t),0));
- const W=['80px','76px','114px','114px','42px','50px','auto'],H=['التاريخ','وسيلة الانتقال','جهة القيام','جهة الوصول','قروش','جنيه','المهمة المكلف بها'];
+ const W=['76px','90px','123px','123px','40px','42px','auto'],H=['التاريخ','وسيلة الانتقال','جهة القيام','جهة الوصول','قروش','جنيه','المهمة المكلف بها'];
  return pages.map((pg,pi)=>{const last=pi===pages.length-1;
-  const rows=pg.rows.map(({t,l})=>{const hasT=l.some(x=>x.task);return `<tr>
-   <td>${l.map((x,i)=>ln(i?'':fdate(t.date),'font-size:10px')).join('')}</td>
+  const rows=pg.rows.map(({t,l,cont})=>{const hasT=l.some(x=>x.task);return `<tr>
+   <td>${l.map((x,i)=>ln(i?'':fdate(t.date),'font-size:12px')).join('')}</td>
    <td>${l.map(x=>ln(x.method)).join('')}</td><td>${l.map(x=>ln(x.from)).join('')}</td><td>${l.map(x=>ln(x.to)).join('')}</td>
    <td>${l.map(x=>ln(split(x.amount).q||'')).join('')}</td><td>${l.map(x=>ln(split(x.amount).p||'')).join('')}</td>
-   <td style="text-align:right;font-size:10px">${l.map((x,i)=>ln(x.task||(!hasT&&!i?t.task:'')||'')).join('')}</td></tr>`}).join('');
-  const blanks=Array.from({length:pg.blanks}).map(()=>`<tr>${H.map(()=>`<td>${ln('')}</td>`).join('')}</tr>`).join('');
+   <td style="text-align:right;font-size:12px">${l.map((x,i)=>ln(x.task||(!hasT&&!i&&!cont?t.task:'')||'')).join('')}</td></tr>`}).join('');
+  const blanks='';
   const tot=last?`<tr><td colspan="4" style="font-weight:700;text-align:center">الإجمالي</td><td style="font-weight:700">${total.q||''}</td><td style="font-weight:700">${total.p||''}</td><td></td></tr>`:'';
   return `<div class="sheet">
    <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
