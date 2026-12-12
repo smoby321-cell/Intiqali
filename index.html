@@ -53,7 +53,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--pri)}
 .err{background:#fee;color:#b91c1c;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:10px}
 .pgs{overflow-x:auto;background:#EAE4D7;border-radius:14px;padding:8px}
 .pgw{width:794px;margin:0 auto}
-.sheet{background:#fff;color:#000;width:794px;height:1102px;padding:26px 30px 18px;position:relative;overflow:hidden;margin-bottom:10px;font-family:Tajawal,sans-serif}
+.sheet{background:#fff;color:#000;width:794px;height:1122.5px;padding:26px 30px 18px;position:relative;overflow:hidden;margin-bottom:10px;font-family:Tajawal,sans-serif}
 .sheet table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}
 .sheet th,.sheet td{border:1px solid #111;padding:3px 4px;font-size:12.5px;text-align:center;vertical-align:top;overflow:hidden}
 .sheet th{background:#eee;font-weight:700}
@@ -82,12 +82,12 @@ const DEF={company:'',title:'استرداد مصاريف الانتقال',emplo
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const SEED=[{"name":"حسابي","trips":[],"profile":{}}];
-let mem={trips:[],profile:{...DEF}},DB={accounts:[],cur:0};
+let mem={trips:[],profile:{...DEF},tombs:[]},DB={accounts:[],cur:0};
 const store={
  load(){try{const d=JSON.parse(localStorage.getItem('rl_v2')||'null');if(d&&d.accounts&&d.accounts.length)DB=d}catch(e){}
   if(!DB.accounts.length)DB={accounts:JSON.parse(JSON.stringify(SEED)),cur:0};store.use(Math.min(DB.cur,DB.accounts.length-1))},
- use(i){DB.cur=i;const a=DB.accounts[i];a.profile={...DEF,...a.profile};mem={trips:a.trips,profile:a.profile}},
- save(){try{const a=DB.accounts[DB.cur];a.trips=mem.trips;a.profile=mem.profile;localStorage.setItem('rl_v2',JSON.stringify(DB))}catch(e){}cloud.push()}
+ use(i){DB.cur=i;const a=DB.accounts[i];a.profile={...DEF,...a.profile};a.tombs=a.tombs||[];mem={trips:a.trips,profile:a.profile,tombs:a.tombs}},
+ save(profileChanged=false){try{const a=DB.accounts[DB.cur];if(profileChanged)a.profileAt=new Date().toISOString();a.trips=mem.trips;a.profile=mem.profile;a.tombs=mem.tombs;localStorage.setItem('rl_v2',JSON.stringify(DB))}catch(e){}cloud.push()}
 };
 const SB_URL='https://jcifqowsecazzsmoicrj.supabase.co',SB_KEY='sb_publishable_oeCzia0yWg7j7vVl1I8WKA_iMbJI-UU';
 const HD=t=>({apikey:SB_KEY,Authorization:'Bearer '+(t||SB_KEY),'Content-Type':'application/json'});
@@ -97,24 +97,76 @@ const api={ses:null,
  async auth(path,body){const r=await fetch(SB_URL+'/auth/v1/'+path,{method:'POST',headers:HD(),body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.msg||j.error_description||j.message||('HTTP '+r.status));return j},
  mk(j){return{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000-60000,uid:j.user.id,email:j.user.email}},
  async token(){const s=api.ses;if(!s)return null;if(Date.now()<s.exp)return s.access;const j=await api.auth('token?grant_type=refresh_token',{refresh_token:s.refresh});api.keep(api.mk(j));return api.ses.access},
- async rest(method,qs,body,extra){const t=await api.token();const r=await fetch(SB_URL+'/rest/v1/app_state'+qs,{method,headers:{...HD(t),...extra},body:body?JSON.stringify(body):undefined});if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.message||('HTTP '+r.status))}return method==='GET'?r.json():null}};
+ async rest(method,qs,body,extra){const t=await api.token();const r=await fetch(SB_URL+'/rest/v1/app_state'+qs,{method,headers:{...HD(t),...extra},body:body?JSON.stringify(body):undefined});if(!r.ok){const j=await r.json().catch(()=>({}));throw Object.assign(new Error(j.message||('HTTP '+r.status)),{status:r.status})}return r.status===204?null:r.json()}};
+const PEND='rl_pend';
+const tripAt=t=>Date.parse((t&&(t.updatedAt||t.createdAt))||'')||0;
+function mergeTombs(a,b){const m=new Map();
+ (Array.isArray(a)?a:[]).forEach(x=>{if(x&&x.id)m.set(x.id,x)});
+ (Array.isArray(b)?b:[]).forEach(x=>{if(!x||!x.id)return;const cur=m.get(x.id);if(!cur||(x.at||'')>(cur.at||''))m.set(x.id,x)});
+ return[...m.values()]}
+function mergeTrips(local,remote,tombs){const dead=new Set(tombs.map(x=>String(x.id)));
+ const out=new Map();
+ for(const t of [...(local||[]),...(remote||[])]){
+  if(!t||!t.id)continue;const id=String(t.id),prev=out.get(id);
+  if(!dead.has(id)&&(!prev||tripAt(t)>tripAt(prev)))out.set(id,t);
+ }
+ return [...out.values()];
+}
+function mergeState(local,remote){
+ const all=[...local.accounts], other=Array.isArray(remote?.accounts)?remote.accounts:[];
+ for(const a of other)if(a&&!all.some(b=>b.name===a.name))all.push({name:a.name,trips:[],tombs:[]});
+ const accounts=all.map(a=>{
+  const b=other.find(x=>x?.name===a.name)||{},tombs=mergeTombs(a.tombs,b.tombs);
+  const changed=a.profileAt||b.profileAt;
+  const localProfile=changed?(a.profileAt||'')>=(b.profileAt||''):Object.keys(DEF).some(k=>(a.profile?.[k]??DEF[k])!==DEF[k]);
+  const source=localProfile?a:b;
+  return {...b,...a,trips:mergeTrips(a.trips,b.trips,tombs),tombs,profile:{...DEF,...source.profile},...(changed?{profileAt:source.profileAt}:{})};
+ });
+ return {accounts,cur:Math.min(local.cur||0,accounts.length-1)};
+}
+const pending=(id,on)=>{try{on?localStorage.setItem(PEND+':'+id,'1'):localStorage.removeItem(PEND+':'+id)}catch(e){}};
 const cloud={uid:null,busy:false,dirty:false,state:'out',email:'',msg:'',
  init(){api.load();if(api.ses){cloud.uid=api.ses.uid;cloud.email=api.ses.email;cloud.sync()}},
  async login(kind,email,pw){const j=await api.auth(kind==='in'?'token?grant_type=password':'signup',{email,password:pw});if(!j.access_token)return false;api.keep(api.mk(j));cloud.uid=api.ses.uid;cloud.email=api.ses.email;cloud.msg='';cloud.sync();return true},
  logout(){api.keep(null);cloud.uid=null;cloud.email='';cloud.state='out';render()},
- put(){return api.rest('POST','?on_conflict=user_id',{user_id:cloud.uid,data:DB,updated_at:new Date().toISOString()},{Prefer:'resolution=merge-duplicates,return=minimal'})},
- async sync(){try{const rows=await api.rest('GET','?select=data&user_id=eq.'+cloud.uid);const d=rows[0]&&rows[0].data;
-  if(d&&Array.isArray(d.accounts)&&d.accounts.length){DB={accounts:d.accounts,cur:d.cur||0};store.use(Math.min(DB.cur,DB.accounts.length-1));try{localStorage.setItem('rl_v2',JSON.stringify(DB))}catch(e){}}
-  else await cloud.put();
-  cloud.state='on';cloud.msg=''}catch(e){cloud.state='err';cloud.msg=e.message||''}cloud.refresh(true)},
- async push(){if(!cloud.uid)return;if(cloud.busy){cloud.dirty=true;return}cloud.busy=true;
-  try{do{cloud.dirty=false;await cloud.put();cloud.state='on'}while(cloud.dirty)}catch(e){cloud.state='err';cloud.msg=e.message||''}
-  cloud.busy=false;cloud.refresh()},
+ sync(){return cloud.push()},
+ async reconcile(id){
+  const owner='user_id=eq.'+encodeURIComponent(id);
+  for(let attempt=0;attempt<6;attempt++){
+   if(cloud.uid!==id)return;
+   const [row]=await api.rest('GET','?select=data,updated_at&'+owner);
+   if(cloud.uid!==id)return;
+   if(row&&!Array.isArray(row.data?.accounts))throw new Error('بيانات المزامنة غير صالحة');
+   const merged=mergeState(DB,row?.data);
+   DB=merged;store.use(DB.cur);localStorage.setItem('rl_v2',JSON.stringify(DB));
+   if(row&&JSON.stringify(row.data)===JSON.stringify(merged))return;
+   const last=Date.parse(row?.updated_at||'');
+   const next=new Date(Math.max(Date.now(),Number.isFinite(last)?last+1:0)).toISOString();
+   const body={data:merged,updated_at:next},headers={Prefer:'return=representation'};
+   if(row){
+    const version=row.updated_at==null?'is.null':'eq.'+encodeURIComponent(row.updated_at);
+    const saved=await api.rest('PATCH','?'+owner+'&updated_at='+version,body,headers);
+    if(saved?.length===1)return;
+   }else{
+    try{const saved=await api.rest('POST','',{user_id:id,...body},headers);if(saved?.length===1)return}
+    catch(e){if(e.status!==409)throw e}
+   }
+  }
+  throw new Error('تعذّرت المزامنة، ستتم المحاولة مرة أخرى');
+ },
+ async push(){const id=cloud.uid;if(!id)return;pending(id,true);
+  if(cloud.busy){cloud.dirty=true;return}cloud.busy=true;
+  try{do{cloud.dirty=false;await cloud.reconcile(id)}while(cloud.dirty&&cloud.uid===id);
+   if(cloud.uid===id){pending(id,false);cloud.state='on';cloud.msg=''}
+  }catch(e){if(cloud.uid===id){cloud.state='err';cloud.msg=e.message||''}}
+  finally{cloud.busy=false;if(cloud.uid&&cloud.uid!==id)cloud.push();else cloud.refresh(true)}
+ },
  refresh(full){if(full&&!document.getElementById('modal').innerHTML)render();else{const el=document.getElementById('dbst');if(el)el.textContent=cloud.txt()}},
  txt(){return{on:'✅ متصل بـ Supabase — بياناتك محفوظة على حسابك',err:'⚠️ تعذّر الحفظ في Supabase: '+cloud.msg,out:'💾 التخزين على هذا المتصفح — سجّل الدخول لتفعيل Supabase'}[cloud.state]},
- authCard(){return `<div class="card"><b style="color:var(--pri)">حساب Supabase</b><div style="height:10px"></div>`+(cloud.uid?`<p class="sub">${esc(cloud.email)}</p><button class="btn o" id="sbOut">خروج</button>`:`<input id="sbE" type="email" placeholder="البريد الإلكتروني" style="margin-bottom:8px"><input id="sbP" type="password" placeholder="كلمة المرور (6 أحرف على الأقل)" style="margin-bottom:8px"><div class="bar" style="margin-top:0"><button class="btn" id="sbIn">دخول</button><button class="btn o" id="sbUp">حساب جديد</button></div>`)+`<div id="sbMsg" class="sub">${esc(cloud.msg)}</div></div>`}
+ authCard(){return `<div class="card"><b style="color:var(--pri)">حساب Supabase</b><div style="height:10px"></div>`+(cloud.uid?`<p class="sub">${esc(cloud.email)}</p><button class="btn o" id="sbOut">خروج</button>`:`<input id="sbE" type="email" aria-label="البريد الإلكتروني" placeholder="البريد الإلكتروني" style="margin-bottom:8px"><input id="sbP" type="password" aria-label="كلمة المرور" placeholder="كلمة المرور (6 أحرف على الأقل)" style="margin-bottom:8px"><div class="bar" style="margin-top:0"><button class="btn" id="sbIn">دخول</button><button class="btn o" id="sbUp">حساب جديد</button></div>`)+`<div id="sbMsg" class="sub">${esc(cloud.msg)}</div></div>`}
 };
 const curMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 let S={page:'trips',month:curMonth()};
 const mLabel=m=>{const[y,n]=m.split('-');return AR[+n-1]+' '+y};
 const legsOf=t=>{const l=(t.legs||[]).filter(x=>x&&(x.from||x.to||x.amount)).map(x=>({from:x.from||'',to:x.to||'',method:x.method||t.method||'',amount:+x.amount||0,task:String(x.task||'').trim()}));
@@ -135,7 +187,7 @@ function renderTrips(){
 }
 
 function split(v){v=Math.max(0,+v||0);let p=Math.floor(v+1e-9),q=Math.round((v-p)*100);return q===100?{p:p+1,q:0}:{p,q}}
-const LH=20,PAD=7,CAPF=855;
+const LH=20,PAD=7,CAPF=876;
 function paginate(ts,reserve){
  const LAST=Math.max(160,CAPF-reserve-(LH+PAD));
  const pages=[];let rows=[],c=0;
@@ -188,11 +240,11 @@ function renderReport(){
  <p class="sub noprint" style="text-align:center;margin-top:8px">اسحب الصفحة يميناً ويساراً لعرضها كاملة</p>`;
 }
 function renderSettings(){
- const P=mem.profile,f=(k,l)=>`<div style="margin-bottom:10px"><label>${l}</label><input data-k="${k}" value="${esc(P[k])}"></div>`;
+ const P=mem.profile,f=(k,l)=>`<div style="margin-bottom:10px"><label for="p_${k}">${l}</label><input id="p_${k}" data-k="${k}" value="${esc(P[k])}"></div>`;
  return `<h1>إعدادات الصفحة</h1><p class="sub">هذه البيانات تظهر أعلى صفحة التقرير وتُطبع معها.</p>
  <div class="card"><b style="color:var(--pri)">بيانات الشركة</b><div style="height:10px"></div>${f('company','اسم الشركة')}${f('title','عنوان النموذج')}</div>
  <div class="card"><b style="color:var(--pri)">بيانات الموظف</b><div style="height:10px"></div>${f('employee','الاسم')}${f('department','القسم')}</div>
- <div class="card"><b style="color:var(--pri)">إقرارات أسفل الصفحة</b><div style="height:10px"></div><textarea rows="6" data-k="notes">${esc(P.notes)}</textarea><div class="sub" style="margin:6px 0 0">كل سطر يظهر كإقرار منفصل.</div></div>
+ <div class="card"><b style="color:var(--pri)">إقرارات أسفل الصفحة</b><div style="height:10px"></div><textarea rows="6" id="p_notes" aria-label="إقرارات أسفل الصفحة" data-k="notes">${esc(P.notes)}</textarea><div class="sub" style="margin:6px 0 0">كل سطر يظهر كإقرار منفصل.</div></div>
  <div class="bar"><button class="btn" id="saveP">حفظ البيانات</button><button class="btn o" id="resetP">استعادة الافتراضي</button></div><div id="okP" class="sub" style="color:#15803d"></div>
  <div class="card" style="margin-top:14px"><b style="color:var(--pri)">التخزين والنسخ الاحتياطي</b><p class="sub" id="dbst">${cloud.txt()}</p><p class="sub">صدّر نسخة، أو استورد ملف <code>trips.json</code> من تصدير Whacka.</p>
   <div class="bar"><button class="btn o" id="exp">تصدير JSON</button><button class="btn o" id="imp">استيراد</button></div><input type="file" id="file" accept=".json" hidden><div id="impMsg" class="sub"></div></div>${cloud.authCard()}`;
@@ -206,35 +258,38 @@ function render(){
 const newLeg=(m='ميكروباص',f='')=>({from:f,to:'',method:m,other:'',amount:'',task:''});
 function openForm(trip){
  const L=trip?legsOf(trip).map(l=>({...l,other:METHODS.includes(l.method)?'':l.method,method:METHODS.includes(l.method)?l.method:'أخرى',amount:l.amount||''})):[newLeg()];
- const F={date:trip?.date||new Date().toISOString().slice(0,10),task:trip?.task||'',legs:L.length?L:[newLeg()]};
+ const F={date:trip?.date||today(),task:trip?.task||'',legs:L.length?L:[newLeg()]};
  const m=document.getElementById('modal');
- const draw=()=>{const tot=F.legs.reduce((s,l)=>s+Math.max(0,+l.amount||0),0);
+ const draw=()=>{const tot=F.legs.reduce((s,l)=>s+Math.max(0,+l.amount||0),0),prev=m.querySelector('.sheetm'),sc=prev?prev.scrollTop:0;
   m.innerHTML=`<div class="modal" id="bg"><div class="sheetm"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-size:18px;color:var(--pri)">${trip?'تعديل الرحلة':'رحلة جديدة'}</b><button class="btn o" id="x" style="padding:6px 12px">✕</button></div>
-  <label>التاريخ</label><input type="date" id="fd" value="${F.date}" style="margin-bottom:12px">
+  <label for="fd">التاريخ</label><input type="date" id="fd" value="${F.date}" style="margin-bottom:12px">
   ${F.legs.map((l,i)=>`<div class="leg"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b style="font-size:12px;color:var(--mut)">الاتجاه ${i+1}</b>${F.legs.length>1?`<button class="btn d" data-rm="${i}" style="padding:4px 10px">حذف</button>`:''}</div>
    <div class="g2"><input placeholder="من" data-l="${i}" data-f="from" value="${esc(l.from)}"><input placeholder="إلى" data-l="${i}" data-f="to" value="${esc(l.to)}"></div>
    <div class="g2"><select data-l="${i}" data-f="method">${METHODS.map(x=>`<option ${x===l.method?'selected':''}>${x}</option>`).join('')}</select><input type="number" inputmode="decimal" step="0.25" min="0" placeholder="القيمة (جنيه)" data-l="${i}" data-f="amount" value="${esc(l.amount)}"></div>
    ${l.method==='أخرى'?`<input placeholder="اكتب وسيلة الانتقال" data-l="${i}" data-f="other" value="${esc(l.other)}" style="margin-bottom:8px">`:''}
    <input placeholder="المهمة المكلف بها في هذا الاتجاه" data-l="${i}" data-f="task" value="${esc(l.task)}"></div>`).join('')}
   <button class="btn o" id="add" style="width:100%;border-style:dashed">+ إضافة اتجاه آخر</button>
-  <div class="card" style="margin:12px 0;display:flex;justify-content:space-between"><span>إجمالي الرحلة</span><b style="color:var(--pri)">${money(tot)} ج.م</b></div>
-  <label>المهمة العامة (اختياري)</label><textarea rows="2" id="ft">${esc(F.task)}</textarea><div id="er"></div>
+  <div class="card" style="margin:12px 0;display:flex;justify-content:space-between"><span>إجمالي الرحلة</span><b id="tripTot" style="color:var(--pri)">${money(tot)} ج.م</b></div>
+  <label for="ft">المهمة العامة (اختياري)</label><textarea rows="2" id="ft">${esc(F.task)}</textarea><div id="er"></div>
   <div class="bar">${trip?'<button class="btn d" id="del" style="flex:none">حذف</button>':''}<button class="btn o" id="x2">إلغاء</button><button class="btn" id="ok">حفظ</button></div></div></div>`;
   const keep=()=>{F.date=m.querySelector('#fd').value;F.task=m.querySelector('#ft').value};
+  const updTot=()=>{const e=m.querySelector('#tripTot');if(e)e.textContent=money(F.legs.reduce((s,l)=>s+Math.max(0,+l.amount||0),0))+' ج.م'};
+  const sm=m.querySelector('.sheetm');if(sm)sm.scrollTop=sc;
   m.querySelector('#bg').onclick=e=>{if(e.target.id==='bg')m.innerHTML=''};
   m.querySelectorAll('#x,#x2').forEach(b=>b.onclick=()=>m.innerHTML='');
   m.querySelectorAll('[data-f]').forEach(el=>{el.oninput=()=>{F.legs[el.dataset.l][el.dataset.f]=el.value};
-   if(el.dataset.f==='method')el.onchange=()=>{keep();draw()};if(el.dataset.f==='amount')el.onchange=()=>{keep();draw()}});
+   if(el.dataset.f==='method')el.onchange=()=>{keep();draw()};if(el.dataset.f==='amount')el.onchange=()=>{keep();updTot()}});
   m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{keep();F.legs.splice(+b.dataset.rm,1);draw()});
   m.querySelector('#add').onclick=()=>{keep();const l=F.legs[F.legs.length-1];F.legs.push(newLeg(l?.method,l?.to));draw()};
-  const d=m.querySelector('#del');if(d)d.onclick=()=>{if(confirm('تحذف هذه الرحلة؟')){mem.trips=mem.trips.filter(t=>t.id!==trip.id);store.save();m.innerHTML='';render()}};
+  const d=m.querySelector('#del');if(d)d.onclick=()=>{if(confirm('تحذف هذه الرحلة؟')){mem.trips=mem.trips.filter(t=>t.id!==trip.id);mem.tombs=mergeTombs(mem.tombs,[{id:trip.id,at:new Date().toISOString()}]);store.save();m.innerHTML='';render()}};
   m.querySelector('#ok').onclick=()=>{keep();
    const legs=F.legs.map(l=>({from:l.from.trim(),to:l.to.trim(),method:l.method==='أخرى'?(l.other.trim()||'أخرى'):l.method,amount:+Math.max(0,+l.amount||0).toFixed(2),task:(l.task||'').trim()}));
    const er=m.querySelector('#er');
    if(legs.some(l=>!l.from||!l.to)){er.innerHTML='<div class="err">اكتب جهة القيام وجهة الوصول لكل اتجاه</div>';return}
-   if(tot<=0){er.innerHTML='<div class="err">أدخل قيمة اتجاه واحد على الأقل</div>';return}
-   const data={date:F.date,task:F.task.trim(),legs,amount:+tot.toFixed(2)},now=new Date().toISOString();
-   if(trip)Object.assign(trip,data,{updatedAt:now});else mem.trips.push({id:uid(),createdAt:now,updatedAt:now,...data});
+   const currentTotal=legs.reduce((sum,l)=>sum+l.amount,0);
+   if(currentTotal<=0){er.innerHTML='<div class="err">أدخل قيمة اتجاه واحد على الأقل</div>';return}
+   const data={date:F.date,task:F.task.trim(),legs,amount:+currentTotal.toFixed(2)},now=new Date().toISOString();
+   if(trip){const current=mem.trips.find(x=>x.id===trip.id);if(!current){m.innerHTML='';render();return}Object.assign(current,data,{updatedAt:now})}else mem.trips.push({id:uid(),createdAt:now,updatedAt:now,...data});
    S.month=F.date.slice(0,7);store.save();m.innerHTML='';render()};
  };draw();
 }
@@ -246,11 +301,13 @@ document.addEventListener('click',e=>{
  else if(t.id==='fab')openForm(null);
  else if(t.id==='print')window.print();
  else if(t.id==='pdf')savePdf(t);
- else if(t.id==='saveP'){document.querySelectorAll('[data-k]').forEach(el=>mem.profile[el.dataset.k]=el.value);store.save();document.getElementById('okP').textContent='تم الحفظ'}
- else if(t.id==='resetP'){mem.profile={...DEF};store.save();render()}
- else if(t.id==='exp'){const blob=JSON.stringify({trips:mem.trips,profile:mem.profile},null,1);
-  (async()=>{try{const d=await claude.use('downloads');if(d){await d.save({filename:'rahlaati-backup.json',data:blob});return}}catch(_){}
-   document.getElementById('impMsg').textContent='التصدير غير متاح هنا'})()}
+ else if(t.id==='saveP'){document.querySelectorAll('[data-k]').forEach(el=>mem.profile[el.dataset.k]=el.value);store.save(true);document.getElementById('okP').textContent='تم الحفظ'}
+ else if(t.id==='resetP'){mem.profile={...DEF};store.save(true);render()}
+ else if(t.id==='exp'){const data=JSON.stringify({trips:mem.trips,profile:mem.profile},null,1),msg=document.getElementById('impMsg');
+  try{const b=new Blob([data],{type:'application/json'}),u=URL.createObjectURL(b),a=document.createElement('a');
+   a.href=u;a.download='intiqali-'+S.month+'.json';document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(u),20000);msg.textContent='تم تصدير '+mem.trips.length+' رحلة إلى '+a.download}
+  catch(x){msg.textContent='تعذّر التصدير: '+(x.message||'')}}
  else if(t.id==='imp')document.getElementById('file').click();
  else if(t.id==='sbIn'||t.id==='sbUp'){const e=document.getElementById('sbE').value.trim(),p=document.getElementById('sbP').value,m=document.getElementById('sbMsg');m.textContent='...';
   (async()=>{try{if(!await cloud.login(t.id==='sbIn'?'in':'up',e,p))m.textContent='تحقق من بريدك لتأكيد الحساب ثم سجّل الدخول'}catch(x){m.textContent=x.message}})()}
@@ -267,20 +324,22 @@ document.addEventListener('change',e=>{
   if(owners.length>1){const pick=prompt('الملف فيه رحلات لأكثر من مستخدم. اكتب رقم المستخدم:\n'+owners.map((o,i)=>`${i+1}) ${o.slice(0,8)} — ${rows.filter(r=>r._o===o).length} رحلة`).join('\n'),'1');
    const o=owners[(+pick||0)-1];if(!o){msg.textContent='تم الإلغاء';return}rows=rows.filter(r=>r._o===o)}
   const have=new Set(mem.trips.map(t=>t.id));let n=0;
-  rows.forEach(r=>{delete r._o;r.id=r.id||uid();if(!have.has(r.id)){mem.trips.push(r);n++}});
+  const dead=new Set(mem.tombs.map(x=>String(x.id)));
+  rows.forEach(r=>{delete r._o;r.id=r.id||uid();if(dead.has(String(r.id)))return;
+   if(!have.has(r.id)){mem.trips.push(r);have.add(r.id);n++}});
   if(j.profile&&!Array.isArray(j))mem.profile={...DEF,...j.profile};
-  store.save();msg.textContent=`تم استيراد ${n} رحلة`;
+  store.save(Boolean(j.profile&&!Array.isArray(j)));msg.textContent=`تم استيراد ${n} رحلة`;
  }catch(_){document.getElementById('impMsg').textContent='ملف غير صالح'}});e.target.value='';
 });
 
 async function sheetToJpeg(el){
- const W=794,H=1102,K=2;let css='';
+ const W=794,H=1122.5,K=2;let css='';
  for(const ss of document.styleSheets){try{for(const r of ss.cssRules){if(r.selectorText&&r.selectorText.indexOf('.sheet')>=0)css+=r.cssText}}catch(e){}}
  const c=el.cloneNode(true);c.style.margin='0';
  const xml=new XMLSerializer().serializeToString(c);
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" dir="rtl" lang="ar" style="font-family:Tajawal,Noto Naskh Arabic,Noto Sans Arabic,Arial,sans-serif"><style>*{box-sizing:border-box}'+css+'</style>'+xml+'</div></foreignObject></svg>';
  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();
- const cv=document.createElement('canvas');cv.width=W*K;cv.height=H*K;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(img,0,0,cv.width,cv.height);
+ const cv=document.createElement('canvas');cv.width=Math.round(W*K);cv.height=Math.round(H*K);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(img,0,0,cv.width,cv.height);
  const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.92));
  return{data:new Uint8Array(await b.arrayBuffer()),w:cv.width,h:cv.height};
 }
@@ -309,8 +368,10 @@ async function savePdf(btn){const t=btn.textContent;btn.disabled=true;btn.textCo
  catch(e){alert('تعذّر إنشاء الملف، جرّب زر الطباعة')}
  btn.disabled=false;btn.textContent=t}
 
+addEventListener('online',()=>{if(cloud.uid)cloud.push()});
 store.load();render();cloud.init();
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
+
