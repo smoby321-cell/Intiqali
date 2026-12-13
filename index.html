@@ -51,8 +51,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--pri)}
 .leg{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:12px;margin-bottom:10px}
 .bar{display:flex;gap:8px;margin-top:12px}.bar>*{flex:1}
 .err{background:#fee;color:#b91c1c;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:10px}
-.pgs{overflow-x:auto;background:#EAE4D7;border-radius:14px;padding:8px}
-.pgw{width:794px;margin:0 auto}
+.pgs{overflow:hidden;background:#EAE4D7;border-radius:14px;padding:8px}
+.pgw{width:794px;margin:0 auto;transform-origin:top right}
 .sheet{background:#fff;color:#000;width:794px;height:1122.5px;padding:26px 30px 18px;position:relative;overflow:hidden;margin-bottom:10px;font-family:Tajawal,sans-serif}
 .sheet table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:6px}
 .sheet th,.sheet td{border:1px solid #111;padding:3px 4px;font-size:12.5px;text-align:center;vertical-align:top;overflow:hidden}
@@ -63,7 +63,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--pri)}
  @page{size:A4;margin:0}
  body{background:#fff;padding:0}
  .app>*:not(#view),nav,.fab,.noprint{display:none!important}
- .app{padding:0;max-width:none}.pgs{background:none;padding:0;overflow:visible}.pgw{width:auto}
+ .app{padding:0;max-width:none}.pgs{background:none;padding:0;overflow:visible;height:auto!important}.pgw{width:auto;transform:none!important}
  .sheet{margin:0;break-after:page}.sheet:last-child{break-after:auto}
 }
 </style>
@@ -237,7 +237,17 @@ function renderReport(){
  return `<div class="noprint"><h1>تقرير المصاريف</h1><p class="sub">صفحات A4 جاهزة للطباعة — ومن نافذة الطباعة اختر «حفظ كـ PDF».</p>${chips()}
  <div class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1"><b style="color:var(--pri)">${mLabel(S.month)}</b><div class="sub" style="margin:2px 0 0">${ts.length} رحلة — إجمالي ${money(total)} ج.م</div></div><button class="btn" id="pdf">تنزيل PDF</button><button class="btn o" id="print">طباعة</button></div></div>
  <div class="pgs"><div class="pgw">${sheetHtml(ts,mem.profile,mLabel(S.month))}</div></div>
- <p class="sub noprint" style="text-align:center;margin-top:8px">اسحب الصفحة يميناً ويساراً لعرضها كاملة</p>`;
+ <p class="sub noprint" style="text-align:center;margin-top:8px">الصفحة معروضة بالكامل بعرض الشاشة — للطباعة أو حفظ PDF استخدم الأزرار بالأعلى</p>`;
+}
+function fitReport(){
+ const pgs=document.querySelector('.pgs');if(!pgs)return;
+ const pgw=pgs.querySelector('.pgw');if(!pgw)return;
+ const cs=getComputedStyle(pgs),padX=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0),padY=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+ const avail=Math.max(0,pgs.clientWidth-padX);
+ if(!avail||!pgw.offsetHeight)return;
+ const s=Math.min(1,avail/794);
+ if(s<0.999){pgw.style.transformOrigin='top right';pgw.style.transform='scale('+s.toFixed(4)+')';pgs.style.height=(pgw.offsetHeight*s+padY)+'px'}
+ else{pgw.style.transform='';pgs.style.height=''}
 }
 function renderSettings(){
  const P=mem.profile,f=(k,l)=>`<div style="margin-bottom:10px"><label for="p_${k}">${l}</label><input id="p_${k}" data-k="${k}" value="${esc(P[k])}"></div>`;
@@ -254,12 +264,40 @@ function render(){
  document.getElementById('fab').style.display=S.page==='trips'?'':'none';
  const sw=DB.accounts.length>1?`<select id="acc" class="noprint" style="margin-bottom:12px">${DB.accounts.map((a,i)=>`<option value="${i}" ${i===DB.cur?'selected':''}>${esc(a.name)} — ${a.trips.length} رحلة</option>`).join('')}</select>`:'';
  document.getElementById('view').innerHTML=sw+(S.page==='trips'?renderTrips():S.page==='report'?renderReport():renderSettings());
+ if(S.page==='report')fitReport();
 }
 const newLeg=(m='ميكروباص',f='')=>({from:f,to:'',method:m,other:'',amount:'',task:''});
+let formCtl=null,formDraft=null,formHist=false,histSkip=0;
+function histPushForm(){if(formHist)return;try{history.pushState({intiqali:'form'},'');formHist=true}catch(e){}}
+function histPopForm(){if(!formHist)return;formHist=false;histSkip++;try{history.back()}catch(e){histSkip--}}
+function closeForm(keep){
+ const m=document.getElementById('modal');if(!m)return;
+ if(keep&&formCtl&&m.querySelector('.sheetm')){try{formDraft={key:formCtl.key,data:formCtl.snapshot()}}catch(e){formDraft=null}}
+ else if(formDraft&&formCtl&&formDraft.key===formCtl.key)formDraft=null;
+ formCtl=null;m.innerHTML='';histPopForm();
+}
+addEventListener('popstate',()=>{
+ if(histSkip>0){histSkip--;return}
+ if(!formHist)return;
+ formHist=false;
+ const m=document.getElementById('modal');if(!m)return;
+ if(m.querySelector('.sheetm'))closeForm(true);else m.innerHTML='';
+});
 function openForm(trip){
+ const formKey=trip?'t:'+trip.id:'n';
  const L=trip?legsOf(trip).map(l=>({...l,other:METHODS.includes(l.method)?'':l.method,method:METHODS.includes(l.method)?l.method:'أخرى',amount:l.amount||''})):[newLeg()];
- const F={date:trip?.date||today(),task:trip?.task||'',legs:L.length?L:[newLeg()]};
+ let F={date:trip?.date||today(),task:trip?.task||'',legs:L.length?L:[newLeg()]};
+ if(formDraft&&formDraft.key===formKey&&formDraft.data&&Array.isArray(formDraft.data.legs)&&formDraft.data.legs.length){
+  F={date:formDraft.data.date||F.date,task:formDraft.data.task||'',legs:formDraft.data.legs.map(l=>({...newLeg(),...l}))};
+  formDraft=null;
+ }
  const m=document.getElementById('modal');
+ const snapshot=()=>{const legs=F.legs.map(l=>({...l}));
+  m.querySelectorAll('[data-f]').forEach(el=>{const l=legs[+el.dataset.l];if(l)l[el.dataset.f]=el.value});
+  const d=m.querySelector('#fd'),t=m.querySelector('#ft');
+  return {date:d?d.value:F.date,task:t?t.value:F.task,legs}};
+ formCtl={key:formKey,snapshot};
+ histPushForm();
  const draw=()=>{const tot=F.legs.reduce((s,l)=>s+Math.max(0,+l.amount||0),0),prev=m.querySelector('.sheetm'),sc=prev?prev.scrollTop:0;
   m.innerHTML=`<div class="modal" id="bg"><div class="sheetm"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-size:18px;color:var(--pri)">${trip?'تعديل الرحلة':'رحلة جديدة'}</b><button class="btn o" id="x" style="padding:6px 12px">✕</button></div>
   <label for="fd">التاريخ</label><input type="date" id="fd" value="${F.date}" style="margin-bottom:12px">
@@ -275,13 +313,13 @@ function openForm(trip){
   const keep=()=>{F.date=m.querySelector('#fd').value;F.task=m.querySelector('#ft').value};
   const updTot=()=>{const e=m.querySelector('#tripTot');if(e)e.textContent=money(F.legs.reduce((s,l)=>s+Math.max(0,+l.amount||0),0))+' ج.م'};
   const sm=m.querySelector('.sheetm');if(sm)sm.scrollTop=sc;
-  m.querySelector('#bg').onclick=e=>{if(e.target.id==='bg')m.innerHTML=''};
-  m.querySelectorAll('#x,#x2').forEach(b=>b.onclick=()=>m.innerHTML='');
+  m.querySelector('#bg').onclick=e=>{if(e.target.id==='bg')closeForm(false)};
+  m.querySelectorAll('#x,#x2').forEach(b=>b.onclick=()=>closeForm(false));
   m.querySelectorAll('[data-f]').forEach(el=>{el.oninput=()=>{F.legs[el.dataset.l][el.dataset.f]=el.value};
    if(el.dataset.f==='method')el.onchange=()=>{keep();draw()};if(el.dataset.f==='amount')el.onchange=()=>{keep();updTot()}});
   m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{keep();F.legs.splice(+b.dataset.rm,1);draw()});
   m.querySelector('#add').onclick=()=>{keep();const l=F.legs[F.legs.length-1];F.legs.push(newLeg(l?.method,l?.to));draw()};
-  const d=m.querySelector('#del');if(d)d.onclick=()=>{if(confirm('تحذف هذه الرحلة؟')){mem.trips=mem.trips.filter(t=>t.id!==trip.id);mem.tombs=mergeTombs(mem.tombs,[{id:trip.id,at:new Date().toISOString()}]);store.save();m.innerHTML='';render()}};
+  const d=m.querySelector('#del');if(d)d.onclick=()=>{if(confirm('تحذف هذه الرحلة؟')){mem.trips=mem.trips.filter(t=>t.id!==trip.id);mem.tombs=mergeTombs(mem.tombs,[{id:trip.id,at:new Date().toISOString()}]);store.save();closeForm(false);render()}};
   m.querySelector('#ok').onclick=()=>{keep();
    const legs=F.legs.map(l=>({from:l.from.trim(),to:l.to.trim(),method:l.method==='أخرى'?(l.other.trim()||'أخرى'):l.method,amount:+Math.max(0,+l.amount||0).toFixed(2),task:(l.task||'').trim()}));
    const er=m.querySelector('#er');
@@ -289,8 +327,8 @@ function openForm(trip){
    const currentTotal=legs.reduce((sum,l)=>sum+l.amount,0);
    if(currentTotal<=0){er.innerHTML='<div class="err">أدخل قيمة اتجاه واحد على الأقل</div>';return}
    const data={date:F.date,task:F.task.trim(),legs,amount:+currentTotal.toFixed(2)},now=new Date().toISOString();
-   if(trip){const current=mem.trips.find(x=>x.id===trip.id);if(!current){m.innerHTML='';render();return}Object.assign(current,data,{updatedAt:now})}else mem.trips.push({id:uid(),createdAt:now,updatedAt:now,...data});
-   S.month=F.date.slice(0,7);store.save();m.innerHTML='';render()};
+   if(trip){const current=mem.trips.find(x=>x.id===trip.id);if(!current){closeForm(false);render();return}Object.assign(current,data,{updatedAt:now})}else mem.trips.push({id:uid(),createdAt:now,updatedAt:now,...data});
+   S.month=F.date.slice(0,7);store.save();closeForm(false);render()};
  };draw();
 }
 document.addEventListener('click',e=>{
@@ -335,7 +373,7 @@ document.addEventListener('change',e=>{
 async function sheetToJpeg(el){
  const W=794,H=1122.5,K=2;let css='';
  for(const ss of document.styleSheets){try{for(const r of ss.cssRules){if(r.selectorText&&r.selectorText.indexOf('.sheet')>=0)css+=r.cssText}}catch(e){}}
- const c=el.cloneNode(true);c.style.margin='0';
+ const c=el.cloneNode(true);c.style.margin='0';c.style.transform='none';
  const xml=new XMLSerializer().serializeToString(c);
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" dir="rtl" lang="ar" style="font-family:Tajawal,Noto Naskh Arabic,Noto Sans Arabic,Arial,sans-serif"><style>*{box-sizing:border-box}'+css+'</style>'+xml+'</div></foreignObject></svg>';
  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();
@@ -369,9 +407,9 @@ async function savePdf(btn){const t=btn.textContent;btn.disabled=true;btn.textCo
  btn.disabled=false;btn.textContent=t}
 
 addEventListener('online',()=>{if(cloud.uid)cloud.push()});
+addEventListener('resize',fitReport);addEventListener('orientationchange',fitReport);
 store.load();render();cloud.init();
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
-
